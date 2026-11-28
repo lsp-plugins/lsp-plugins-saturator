@@ -38,9 +38,12 @@ namespace lsp
         static constexpr size_t STAGE_BUFFER_SIZE           = 0x200;
 
         // Tone stack limits
-        static constexpr float DC_BLOCK_FREQUENCY           = 5.0f;
-        static constexpr float MAX_ANTI_ALIASING_FREQUENCY  = 20000.0f;
+        static constexpr float DC_BLOCK_FREQUENCY           = 20.0f;
+        static constexpr float MAX_ANTI_ALIASING_FREQUENCY  = 16000.0f;
         static constexpr float NYQUIST_SCALER               = 5.0f / 6.0f;
+
+        // Non-tunable tone stack parameters
+        static constexpr float QUALITY                      = 0.5f;
 
         // EQ filters indexes
         static constexpr size_t IDX_ANTIAL 					= 0;
@@ -105,7 +108,10 @@ namespace lsp
             nStages             = stages;
             vChannels           = NULL;
             vBuffer             = NULL;
+            vStageOut           = NULL;
             vOSBuffer           = NULL;
+            vOSStageOut         = NULL;
+            vOSStageEQOut       = NULL;
             vOSStageBuffer      = NULL;
             vOSStageAccBuffer   = NULL;
             vDisplayAbscissa    = NULL;
@@ -158,15 +164,17 @@ namespace lsp
 
             // Calculate the number of bytes to allocate
 
-            // We have 1x audio buffer for processing:
+            // We have 2x audio buffer for processing:
             const size_t szof_buf           = BUFFER_SIZE * sizeof(float);
-            // Then, we have 1x audio buffer for oversampled data.
+            const size_t szof_bufs          = 2 * szof_buf;
+            // Then, we have 2x audio buffer for oversampled data.
             const size_t szof_osbuf         = szof_buf * meta::saturator::SAT_OVS_MAX;
-            // Then, we have 2x audio buffer for temporary saturator stage processing:
+            const size_t szof_osbufs        = 2 * szof_osbuf;
+            // Then, we have 3x audio buffer for temporary saturator stage processing:
             const size_t szof_stage_buf     = STAGE_BUFFER_SIZE * sizeof(float);
-            const size_t szof_stage_bufs    = 2 * szof_stage_buf;
+            const size_t szof_stage_bufs    = 3 * szof_stage_buf;
             // In total
-            const size_t szos_bufs          = szof_buf + szof_osbuf + szof_stage_bufs;
+            const size_t szos_all_bufs      = szof_bufs + szof_osbufs + szof_stage_bufs;
 
             // We have nChannels `channel_t` objects:
             const size_t szof_channels      = align_size(sizeof(channel_t) * nChannels, OPTIMAL_ALIGN);
@@ -209,7 +217,7 @@ namespace lsp
 
             // In total:
             const size_t alloc =
-                    szos_bufs +         // All audio buffers
+                    szos_all_bufs +         // All audio buffers
                     szof_channels +     // Top level channel size
 //                    szof_eqs +          // Size of all EQ bands
                     szof_stages +       // Size of all nonlinear stages
@@ -275,9 +283,15 @@ namespace lsp
             }
 
             vBuffer                 = advance_ptr_bytes<float>(ptr, szof_buf);
+            vStageOut               = advance_ptr_bytes<float>(ptr, szof_buf);
+
             vOSBuffer               = advance_ptr_bytes<float>(ptr, szof_osbuf);
+            vOSStageOut             = advance_ptr_bytes<float>(ptr, szof_osbuf);
+
+            vOSStageEQOut           = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageBuffer          = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageAccBuffer       = advance_ptr_bytes<float>(ptr, szof_stage_buf);
+
             vDisplayAbscissa        = advance_ptr_bytes<float>(ptr, szof_display_buf);
 
             for (size_t i=0; i<nChannels; ++i)
@@ -472,9 +486,15 @@ namespace lsp
             }
 
             vBuffer             = NULL;
+            vStageOut           = NULL;
+
             vOSBuffer           = NULL;
+            vOSStageOut         = NULL;
+
+            vOSStageEQOut       = NULL;
             vOSStageBuffer      = NULL;
             vOSStageAccBuffer   = NULL;
+
             vDisplayAbscissa    = NULL;
 
             // Free previously allocated data chunk
@@ -800,7 +820,7 @@ namespace lsp
 
             float block = lsp::lsp_min(DC_BLOCK_FREQUENCY, max_freq);
             stack->sDCBlockFP.nSlope    = 1;
-            stack->sDCBlockFP.fQuality  = 0.0f;
+            stack->sDCBlockFP.fQuality  = QUALITY;
             stack->sDCBlockFP.fGain     = 1.0f;
             stack->sDCBlockFP.nType     = dspu::FLT_MT_LRX_HIPASS;
             stack->sDCBlockFP.fFreq     = block;
@@ -808,8 +828,8 @@ namespace lsp
             stack->sEQ.set_params(IDX_DC_BLOCK, &stack->sDCBlockFP);
 
             float antial = lsp::lsp_min(MAX_ANTI_ALIASING_FREQUENCY, max_freq);
-            stack->sAntialFP.nSlope     = 1;
-            stack->sAntialFP.fQuality   = 0.0f;
+            stack->sAntialFP.nSlope     = 2;
+            stack->sAntialFP.fQuality   = QUALITY;
             stack->sAntialFP.fGain      = 1.0f;
             stack->sAntialFP.nType      = dspu::FLT_MT_LRX_LOPASS;
             stack->sAntialFP.fFreq      = antial;
@@ -839,7 +859,7 @@ namespace lsp
                 type = NONE;
 
             band->sFP.nSlope    	= 1;
-            band->sFP.fQuality  	= 0.0f;
+            band->sFP.fQuality  	= QUALITY;
             band->sFP.fGain     	= band->fGain;
             band->sFP.nType     	= type;
             band->sFP.fFreq     	= band->fCenter;
@@ -919,8 +939,8 @@ namespace lsp
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
                 dsp::mul_k3(vOSStageBuffer, src, stage->fGain, to_do);
-                stage->sToneStack.sEQ.process(vOSStageBuffer, vOSStageBuffer, to_do);
-                stage->sShaper.sShaper.process_overwrite(vOSStageBuffer, vOSStageBuffer, to_do);
+                stage->sToneStack.sEQ.process(vOSStageEQOut, vOSStageBuffer, to_do);
+                stage->sShaper.sShaper.process_overwrite(vOSStageBuffer, vOSStageEQOut, to_do);
                 stage->sBypass.process(dst, src, vOSStageBuffer, to_do);
 
                 dst     += to_do;
@@ -1183,11 +1203,11 @@ namespace lsp
                     dsp::mul_k2(vBuffer, c->fPreGain, to_do);
 
                     c->sOversampler.sOvs.upsample(vOSBuffer, vBuffer, to_do);
-                    process_stages(c, vOSBuffer, vOSBuffer, to_do_up);
-                    c->sOversampler.sOvs.downsample(vBuffer, vOSBuffer, to_do);
+                    process_stages(c, vOSStageOut, vOSBuffer, to_do_up);
+                    c->sOversampler.sOvs.downsample(vStageOut, vOSStageOut, to_do);
 
-                    dsp::mul_k2(vBuffer, c->fPostGain, to_do);
-                    c->sPostStack.sEQ.process(vBuffer, vBuffer, to_do);
+                    dsp::mul_k2(vStageOut, c->fPostGain, to_do);
+                    c->sPostStack.sEQ.process(vBuffer, vStageOut, to_do);
 
                     // Process the
                     //  - dry (unprocessed) signal stored in 'in'

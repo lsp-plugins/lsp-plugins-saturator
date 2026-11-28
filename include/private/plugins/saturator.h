@@ -302,9 +302,15 @@ namespace lsp
                 channel_t                  *vChannels;              // Delay channels
 //                tone_stack_bands_t          sBands;
                 float                      *vBuffer;                // Temporary buffer for audio processing
+                float                      *vStageOut;
+
                 float                      *vOSBuffer;              // Temporary buffer for oversampled audio processing
+                float                      *vOSStageOut;
+
+                float                      *vOSStageEQOut;
                 float                      *vOSStageBuffer;         // Temporary buffer for Saturation stage processing. It contains oversampled data.
                 float                      *vOSStageAccBuffer;      // Temporary buffer where we accumulate the results of the saturation stages.
+
                 float                      *vDisplayAbscissa;
 
                 plug::IPort                *pBypass;                // Bypass
