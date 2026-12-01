@@ -89,6 +89,29 @@ namespace lsp
             return NULL;
         }
 
+        static void check_for_bad_values(const float *buf, size_t count)
+        {
+            for (size_t i=0; i<count; ++i)
+            {
+                const float s       = buf[i];
+                if (isnan(s))
+                {
+                    lsp_trace("debug - nan");
+                    break;
+                }
+                else if (isinf(s))
+                {
+                    lsp_trace("debug - inf");
+                    break;
+                }
+                else if (fabsf(s) > 1e+10f)
+                {
+                    lsp_trace("debug - too big");
+                    break;
+                }
+            }
+        }
+
         static plug::Factory factory(plugin_factory, plugins, 2);
 
         //---------------------------------------------------------------------
@@ -940,10 +963,23 @@ namespace lsp
             {
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
+                check_for_bad_values(src, to_do);
+
                 dsp::mul_k3(vOSStageBuffer, src, stage->fGain, to_do);
+                check_for_bad_values(vOSStageBuffer, to_do);
+
                 stage->sShaper.sShaper.process_overwrite(vOSStageShaperOut, vOSStageBuffer, to_do);
+                check_for_bad_values(vOSStageShaperOut, to_do);
+                check_for_bad_values(vOSStageBuffer, to_do);
+
                 stage->sToneStack.sEQ.process(vOSStageBuffer, vOSStageShaperOut, to_do);
+                check_for_bad_values(vOSStageBuffer, to_do);
+                check_for_bad_values(vOSStageShaperOut, to_do);
+
                 stage->sBypass.process(dst, src, vOSStageBuffer, to_do);
+                check_for_bad_values(vOSStageBuffer, to_do);
+                check_for_bad_values(dst, to_do);
+                check_for_bad_values(src, to_do);
 
                 dst     += to_do;
                 src     += to_do;
@@ -984,14 +1020,21 @@ namespace lsp
             {
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
+                check_for_bad_values(src, to_do);
+
                 dsp::copy(vOSStageAccBuffer, src, to_do);
+                check_for_bad_values(vOSStageAccBuffer, to_do);
 
                 for (size_t s=0; s<nStages; ++s)
                 {
+                    check_for_bad_values(vOSStageAccBuffer, to_do);
                     process_stage(&c->vStages[s], vOSStageAccBuffer, vOSStageAccBuffer, to_do);
+                    check_for_bad_values(vOSStageAccBuffer, to_do);
                 }
 
+                check_for_bad_values(vOSStageAccBuffer, to_do);
                 dsp::copy(dst, vOSStageAccBuffer, to_do);
+                check_for_bad_values(dst, to_do);
 
                 dst     += to_do;
                 src     += to_do;
@@ -1211,21 +1254,32 @@ namespace lsp
                     const size_t to_do      = lsp_min(samples - n, BUFFER_SIZE);
                     const size_t to_do_up   = c->sOversampler.nOversampling * to_do;
 
+                    check_for_bad_values(in, to_do);
                     c->sPreStack.sEQ.process(vBuffer, in, to_do);
+                    check_for_bad_values(vBuffer, to_do);
                     dsp::mul_k2(vBuffer, c->fPreGain, to_do);
+                    check_for_bad_values(vBuffer, to_do);
 
                     c->sOversampler.sOvs.upsample(vOSBuffer, vBuffer, to_do);
+                    check_for_bad_values(vOSBuffer, to_do);
                     process_stages(c, vOSStageOut, vOSBuffer, to_do_up);
+                    check_for_bad_values(vOSBuffer, to_do_up);
+                    check_for_bad_values(vOSStageOut, to_do_up);
                     c->sOversampler.sOvs.downsample(vStageOut, vOSStageOut, to_do);
+                    check_for_bad_values(vStageOut, to_do);
 
                     dsp::mul_k2(vStageOut, c->fPostGain, to_do);
+                    check_for_bad_values(vStageOut, to_do);
+
                     c->sPostStack.sEQ.process(vBuffer, vStageOut, to_do);
+                    check_for_bad_values(vBuffer, to_do);
 
                     // Process the
                     //  - dry (unprocessed) signal stored in 'in'
                     //  - wet (processed) signal stored in 'vBuffer'
                     // Output the result to 'out' buffer
                     c->sBypass.process(out, in, vBuffer, to_do);
+                    check_for_bad_values(out, to_do);
 
                     // Increment pointers
                     in                     +=  to_do;
