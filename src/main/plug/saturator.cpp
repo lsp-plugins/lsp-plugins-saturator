@@ -111,7 +111,7 @@ namespace lsp
             vStageOut           = NULL;
             vOSBuffer           = NULL;
             vOSStageOut         = NULL;
-            vOSStageEQOut       = NULL;
+            vOSStageShaperOut       = NULL;
             vOSStageBuffer      = NULL;
             vOSStageAccBuffer   = NULL;
             vDisplayAbscissa    = NULL;
@@ -288,7 +288,7 @@ namespace lsp
             vOSBuffer               = advance_ptr_bytes<float>(ptr, szof_osbuf);
             vOSStageOut             = advance_ptr_bytes<float>(ptr, szof_osbuf);
 
-            vOSStageEQOut           = advance_ptr_bytes<float>(ptr, szof_stage_buf);
+            vOSStageShaperOut           = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageBuffer          = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageAccBuffer       = advance_ptr_bytes<float>(ptr, szof_stage_buf);
 
@@ -491,7 +491,7 @@ namespace lsp
             vOSBuffer           = NULL;
             vOSStageOut         = NULL;
 
-            vOSStageEQOut       = NULL;
+            vOSStageShaperOut       = NULL;
             vOSStageBuffer      = NULL;
             vOSStageAccBuffer   = NULL;
 
@@ -818,20 +818,22 @@ namespace lsp
         {
             float max_freq = NYQUIST_SCALER * nSampleRate;
 
+            // TODO: Bring back after debugging NaN issue.
             float block = lsp::lsp_min(DC_BLOCK_FREQUENCY, max_freq);
             stack->sDCBlockFP.nSlope    = 1;
-            stack->sDCBlockFP.fQuality  = QUALITY;
+            stack->sDCBlockFP.fQuality  = 0.0f; // QUALITY; // TODO: Bring back after debugging NaN issue.
             stack->sDCBlockFP.fGain     = 1.0f;
-            stack->sDCBlockFP.nType     = dspu::FLT_MT_LRX_HIPASS;
+            stack->sDCBlockFP.nType     = dspu::FLT_NONE; //dspu::FLT_MT_LRX_HIPASS; // TODO: Bring back after debugging NaN issue.
             stack->sDCBlockFP.fFreq     = block;
             stack->sDCBlockFP.fFreq2    = block;
             stack->sEQ.set_params(IDX_DC_BLOCK, &stack->sDCBlockFP);
 
+            // When the shaping function is power, this will go unstable when the shape is high enough
             float antial = lsp::lsp_min(MAX_ANTI_ALIASING_FREQUENCY, max_freq);
-            stack->sAntialFP.nSlope     = 2;
-            stack->sAntialFP.fQuality   = QUALITY;
+            stack->sAntialFP.nSlope     = 1;
+            stack->sAntialFP.fQuality   = 0.0f; // QUALITY; // TODO: Bring back after debugging NaN issue.
             stack->sAntialFP.fGain      = 1.0f;
-            stack->sAntialFP.nType      = dspu::FLT_MT_LRX_LOPASS;
+            stack->sAntialFP.nType      = dspu::FLT_BT_BWC_LOPASS;
             stack->sAntialFP.fFreq      = antial;
             stack->sAntialFP.fFreq2     = antial;
             stack->sEQ.set_params(IDX_ANTIAL, &stack->sAntialFP);
@@ -861,7 +863,7 @@ namespace lsp
             band->sFP.nSlope    	= 1;
             band->sFP.fQuality  	= QUALITY;
             band->sFP.fGain     	= band->fGain;
-            band->sFP.nType     	= type;
+            band->sFP.nType     	= dspu::FLT_NONE; // type; //TODO: bring back after debugging NaN issue
             band->sFP.fFreq     	= band->fCenter;
             band->sFP.fFreq2   		= band->fCenter;
 
@@ -939,13 +941,23 @@ namespace lsp
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
                 dsp::mul_k3(vOSStageBuffer, src, stage->fGain, to_do);
-                stage->sToneStack.sEQ.process(vOSStageEQOut, vOSStageBuffer, to_do);
-                stage->sShaper.sShaper.process_overwrite(vOSStageBuffer, vOSStageEQOut, to_do);
+                stage->sShaper.sShaper.process_overwrite(vOSStageShaperOut, vOSStageBuffer, to_do);
+                stage->sToneStack.sEQ.process(vOSStageBuffer, vOSStageShaperOut, to_do);
                 stage->sBypass.process(dst, src, vOSStageBuffer, to_do);
 
                 dst     += to_do;
                 src     += to_do;
                 n       += to_do;
+
+//                // This is useful to debug where the NaNs are from.
+//                for (size_t k=0; k<to_do; ++k)
+//                {
+//                    if (isnan(vOSStageShaperOut[k]))
+//                        return;
+//
+//                    if (isnan(vOSStageBuffer[k]))
+//                        return;
+//                }
             }
 
             if (stage->bMeshSync)

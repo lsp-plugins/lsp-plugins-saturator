@@ -188,9 +188,9 @@ namespace lsp
 
                 enum filter_type_t
                 {
-                    LOSHELF     = dspu::FLT_MT_LRX_LOSHELF,
-                    HISHELF     = dspu::FLT_MT_LRX_HISHELF,
-                    LADDERPASS  = dspu::FLT_MT_LRX_LADDERPASS,
+                    LOSHELF     = dspu::FLT_BT_LRX_LOSHELF,
+                    HISHELF     = dspu::FLT_BT_LRX_HISHELF,
+                    LADDERPASS  = dspu::FLT_BT_LRX_LADDERPASS,
                     NONE        = dspu::FLT_NONE,
                 };
 
@@ -307,7 +307,7 @@ namespace lsp
                 float                      *vOSBuffer;              // Temporary buffer for oversampled audio processing
                 float                      *vOSStageOut;
 
-                float                      *vOSStageEQOut;
+                float                      *vOSStageShaperOut;
                 float                      *vOSStageBuffer;         // Temporary buffer for Saturation stage processing. It contains oversampled data.
                 float                      *vOSStageAccBuffer;      // Temporary buffer where we accumulate the results of the saturation stages.
 
