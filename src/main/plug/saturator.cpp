@@ -89,28 +89,28 @@ namespace lsp
             return NULL;
         }
 
-        static void check_for_bad_values(const float *buf, size_t count)
-        {
-            for (size_t i=0; i<count; ++i)
-            {
-                const float s       = buf[i];
-                if (isnan(s))
-                {
-                    lsp_trace("debug - nan");
-                    break;
-                }
-                else if (isinf(s))
-                {
-                    lsp_trace("debug - inf");
-                    break;
-                }
-                else if (fabsf(s) > 1e+10f)
-                {
-                    lsp_trace("debug - too big");
-                    break;
-                }
-            }
-        }
+//        static void check_for_bad_values(const float *buf, size_t count)
+//        {
+//            for (size_t i=0; i<count; ++i)
+//            {
+//                const float s       = buf[i];
+//                if (isnan(s))
+//                {
+//                    lsp_trace("debug - nan");
+//                    break;
+//                }
+//                else if (isinf(s))
+//                {
+//                    lsp_trace("debug - inf");
+//                    break;
+//                }
+//                else if (fabsf(s) > 1e+10f)
+//                {
+//                    lsp_trace("debug - too big");
+//                    break;
+//                }
+//            }
+//        }
 
         static plug::Factory factory(plugin_factory, plugins, 2);
 
@@ -127,14 +127,14 @@ namespace lsp
 
             // Initialize other parameters
             nSampleRate         = 0;
-            nFilters            = N_FILTERS;
+//            nFilters            = N_FILTERS;
             nStages             = stages;
             vChannels           = NULL;
             vBuffer             = NULL;
             vStageOut           = NULL;
             vOSBuffer           = NULL;
             vOSStageOut         = NULL;
-            vOSStageShaperOut       = NULL;
+            vOSStageShaperOut   = NULL;
             vOSStageBuffer      = NULL;
             vOSStageAccBuffer   = NULL;
             vDisplayAbscissa    = NULL;
@@ -264,7 +264,7 @@ namespace lsp
 
 //                c->sPreStack.vBands = advance_ptr_bytes<eq_band_t>(ptr, szof_eq_bands);
                 c->sPreStack.sEQ.construct();
-                c->sPreStack.sEQ.init(nFilters, meta::saturator::FFT_RANK);
+                c->sPreStack.sEQ.init(N_FILTERS, meta::saturator::FFT_RANK);
                 c->sPreStack.sEQ.set_mode(dspu::EQM_IIR);
 
                 c->sOversampler.sOvs.construct();
@@ -279,13 +279,13 @@ namespace lsp
 
 //                    c->vStages[s].sToneStack.vBands = advance_ptr_bytes<eq_band_t>(ptr, szof_eq_bands);
                     c->vStages[s].sToneStack.sEQ.construct();
-                    c->vStages[s].sToneStack.sEQ.init(nFilters, meta::saturator::FFT_RANK);
+                    c->vStages[s].sToneStack.sEQ.init(N_FILTERS, meta::saturator::FFT_RANK);
                     c->vStages[s].sToneStack.sEQ.set_mode(dspu::EQM_IIR);
                 }
 
 //                c->sPostStack.vBands = advance_ptr_bytes<eq_band_t>(ptr, szof_eq_bands);
                 c->sPostStack.sEQ.construct();
-                c->sPostStack.sEQ.init(nFilters, meta::saturator::FFT_RANK);
+                c->sPostStack.sEQ.init(N_FILTERS, meta::saturator::FFT_RANK);
                 c->sPostStack.sEQ.set_mode(dspu::EQM_IIR);
 
 //                c->sStateStage.vfPV_pre_eq_pGain        = advance_ptr_bytes<float>(ptr, szof_stage_array);
@@ -963,23 +963,23 @@ namespace lsp
             {
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
-                check_for_bad_values(src, to_do);
+//                check_for_bad_values(src, to_do);
 
                 dsp::mul_k3(vOSStageBuffer, src, stage->fGain, to_do);
-                check_for_bad_values(vOSStageBuffer, to_do);
+//                check_for_bad_values(vOSStageBuffer, to_do);
 
                 stage->sShaper.sShaper.process_overwrite(vOSStageShaperOut, vOSStageBuffer, to_do);
-                check_for_bad_values(vOSStageShaperOut, to_do);
-                check_for_bad_values(vOSStageBuffer, to_do);
+//                check_for_bad_values(vOSStageShaperOut, to_do);
+//                check_for_bad_values(vOSStageBuffer, to_do);
 
                 stage->sToneStack.sEQ.process(vOSStageBuffer, vOSStageShaperOut, to_do);
-                check_for_bad_values(vOSStageBuffer, to_do);
-                check_for_bad_values(vOSStageShaperOut, to_do);
+//                check_for_bad_values(vOSStageBuffer, to_do);
+//                check_for_bad_values(vOSStageShaperOut, to_do);
 
                 stage->sBypass.process(dst, src, vOSStageBuffer, to_do);
-                check_for_bad_values(vOSStageBuffer, to_do);
-                check_for_bad_values(dst, to_do);
-                check_for_bad_values(src, to_do);
+//                check_for_bad_values(vOSStageBuffer, to_do);
+//                check_for_bad_values(dst, to_do);
+//                check_for_bad_values(src, to_do);
 
                 dst     += to_do;
                 src     += to_do;
@@ -1020,21 +1020,21 @@ namespace lsp
             {
                 const size_t to_do = lsp_min(count - n, STAGE_BUFFER_SIZE);
 
-                check_for_bad_values(src, to_do);
+//                check_for_bad_values(src, to_do);
 
                 dsp::copy(vOSStageAccBuffer, src, to_do);
-                check_for_bad_values(vOSStageAccBuffer, to_do);
+//                check_for_bad_values(vOSStageAccBuffer, to_do);
 
                 for (size_t s=0; s<nStages; ++s)
                 {
-                    check_for_bad_values(vOSStageAccBuffer, to_do);
+//                    check_for_bad_values(vOSStageAccBuffer, to_do);
                     process_stage(&c->vStages[s], vOSStageAccBuffer, vOSStageAccBuffer, to_do);
-                    check_for_bad_values(vOSStageAccBuffer, to_do);
+//                    check_for_bad_values(vOSStageAccBuffer, to_do);
                 }
 
-                check_for_bad_values(vOSStageAccBuffer, to_do);
+//                check_for_bad_values(vOSStageAccBuffer, to_do);
                 dsp::copy(dst, vOSStageAccBuffer, to_do);
-                check_for_bad_values(dst, to_do);
+//                check_for_bad_values(dst, to_do);
 
                 dst     += to_do;
                 src     += to_do;
@@ -1254,32 +1254,32 @@ namespace lsp
                     const size_t to_do      = lsp_min(samples - n, BUFFER_SIZE);
                     const size_t to_do_up   = c->sOversampler.nOversampling * to_do;
 
-                    check_for_bad_values(in, to_do);
+//                    check_for_bad_values(in, to_do);
                     c->sPreStack.sEQ.process(vBuffer, in, to_do);
-                    check_for_bad_values(vBuffer, to_do);
+//                    check_for_bad_values(vBuffer, to_do);
                     dsp::mul_k2(vBuffer, c->fPreGain, to_do);
-                    check_for_bad_values(vBuffer, to_do);
+//                    check_for_bad_values(vBuffer, to_do);
 
                     c->sOversampler.sOvs.upsample(vOSBuffer, vBuffer, to_do);
-                    check_for_bad_values(vOSBuffer, to_do);
+//                    check_for_bad_values(vOSBuffer, to_do);
                     process_stages(c, vOSStageOut, vOSBuffer, to_do_up);
-                    check_for_bad_values(vOSBuffer, to_do_up);
-                    check_for_bad_values(vOSStageOut, to_do_up);
+//                    check_for_bad_values(vOSBuffer, to_do_up);
+//                    check_for_bad_values(vOSStageOut, to_do_up);
                     c->sOversampler.sOvs.downsample(vStageOut, vOSStageOut, to_do);
-                    check_for_bad_values(vStageOut, to_do);
+//                    check_for_bad_values(vStageOut, to_do);
 
                     dsp::mul_k2(vStageOut, c->fPostGain, to_do);
-                    check_for_bad_values(vStageOut, to_do);
+//                    check_for_bad_values(vStageOut, to_do);
 
                     c->sPostStack.sEQ.process(vBuffer, vStageOut, to_do);
-                    check_for_bad_values(vBuffer, to_do);
+//                    check_for_bad_values(vBuffer, to_do);
 
                     // Process the
                     //  - dry (unprocessed) signal stored in 'in'
                     //  - wet (processed) signal stored in 'vBuffer'
                     // Output the result to 'out' buffer
                     c->sBypass.process(out, in, vBuffer, to_do);
-                    check_for_bad_values(out, to_do);
+//                    check_for_bad_values(out, to_do);
 
                     // Increment pointers
                     in                     +=  to_do;
@@ -1289,41 +1289,218 @@ namespace lsp
             }
         }
 
+        void saturator::dump_filter_params(dspu::IStateDumper *v, dspu::filter_params_t *p) const
+        {
+            v->begin_object(p, sizeof(dspu::filter_params_t));
+            {
+                v->write("nType", &p->nType);
+                v->write("nSlope", &p->nSlope);
+                v->write("fFreq", &p->fFreq);
+                v->write("fFreq2", &p->fFreq2);
+                v->write("fGain", &p->fGain);
+                v->write("fQuality", &p->fQuality);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_stack_band(dspu::IStateDumper *v, stack_band_t *band) const
+        {
+            v->begin_object(band, sizeof(stack_band_t));
+            {
+                v->write("nEQIndex", &band->nEQIndex);
+
+                v->write("fGain", &band->fGain);
+                v->write("fCenter", &band->fCenter);
+                v->write("fLow", &band->fLow);
+                v->write("fHigh", &band->fHigh);
+                v->write("bEnabled", &band->bEnabled);
+
+                dump_filter_params(v, &band->sFP);
+
+                v->write("pGain", &band->pGain);
+                v->write("pCenter", &band->pCenter);
+                v->write("pEnabled", &band->pEnabled);
+
+                v->write("fPV_pGain", &band->fPV_pGain);
+                v->write("fPV_pCenter", &band->fPV_pCenter);
+                v->write("fPV_pEnabled", &band->fPV_pEnabled);
+                v->write("bRecompute", &band->bRecompute);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_tone_stack(dspu::IStateDumper *v, tone_stack_t *stack) const
+        {
+            v->begin_object(stack, sizeof(tone_stack_t));
+            {
+                v->write_object("sEQ", &stack->sEQ);
+
+                dump_filter_params(v, &stack->sDCBlockFP);
+                dump_filter_params(v, &stack->sAntialFP);
+
+                dump_stack_band(v, &stack->sSubBass);
+                dump_stack_band(v, &stack->sBass);
+                dump_stack_band(v, &stack->sMid);
+                dump_stack_band(v, &stack->sHigh);
+                dump_stack_band(v, &stack->sPresence);
+                dump_stack_band(v, &stack->sAir);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_oversampler(dspu::IStateDumper *v, oversampler_t *ovs) const
+        {
+            v->begin_object(ovs, sizeof(oversampler_t));
+            {
+                v->write_object("sOvs", &ovs->sOvs);
+
+                v->write("enOverMode", &ovs->enOverMode);
+                v->write("nOversampling", &ovs->nOversampling);
+                v->write("nOverSampleRate", &ovs->nOverSampleRate);
+
+                v->write("pMode", &ovs->pMode);
+
+                v->write("nPV_pMode", &ovs->nPV_pMode);
+                v->write("bRecompute", &ovs->bRecompute);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_shaper(dspu::IStateDumper *v, shaper_t *shaper) const
+        {
+            v->begin_object(shaper, sizeof(shaper_t));
+            {
+                v->write_object("sShaper", &shaper->sShaper);
+
+                v->write("fSlope", &shaper->fSlope);
+                v->write("fShape", &shaper->fShape);
+                v->write("fHighLevel", &shaper->fHighLevel);
+                v->write("fLowLevel", &shaper->fLowLevel);
+                v->write("fRadius", &shaper->fRadius);
+                v->write("fLevels", &shaper->fLevels);
+                v->write("fCCompanding", &shaper->fCCompanding);
+                v->write("fQCompanding", &shaper->fQCompanding);
+                v->write("fBias", &shaper->fBias);
+                v->write("fDrive", &shaper->fDrive);
+                v->write("fBlend", &shaper->fBlend);
+                v->write("enShapingFcn", &shaper->enShapingFcn);
+
+                v->write("pSlope", &shaper->pSlope);
+                v->write("pShape", &shaper->pShape);
+                v->write("pHighLevel", &shaper->pHighLevel);
+                v->write("pLowLevel", &shaper->pLowLevel);
+                v->write("pRadius", &shaper->pRadius);
+                v->write("pLevels", &shaper->pLevels);
+                v->write("pCCompanding", &shaper->pCCompanding);
+                v->write("pQCompanding", &shaper->pQCompanding);
+                v->write("pBias", &shaper->pBias);
+                v->write("pDrive", &shaper->pDrive);
+                v->write("pBlend", &shaper->pBlend);
+                v->write("pShapingFcn", &shaper->pShapingFcn);
+
+                v->write("fPV_pSlope", &shaper->fPV_pSlope);
+                v->write("fPV_pShape", &shaper->fPV_pShape);
+                v->write("fPV_pHighLevel", &shaper->fPV_pHighLevel);
+                v->write("fPV_pLowLevel", &shaper->fPV_pLowLevel);
+                v->write("fPV_pRadius", &shaper->fPV_pRadius);
+                v->write("fPV_pLevels", &shaper->fPV_pLevels);
+                v->write("fPV_pCCompanding", &shaper->fPV_pCCompanding);
+                v->write("fPV_pQCompanding", &shaper->fPV_pQCompanding);
+                v->write("fPV_pBias", &shaper->fPV_pBias);
+                v->write("fPV_pDrive", &shaper->fPV_pDrive);
+                v->write("fPV_pBlend", &shaper->fPV_pBlend);
+                v->write("nPV_pShapingFcn", &shaper->nPV_pShapingFcn);
+
+                v->write("nUpdate", &shaper->nUpdate);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_stage(dspu::IStateDumper *v, stage_t *stage) const
+        {
+            v->begin_object(stage, sizeof(stage_t));
+            {
+                v->write_object("sBypass", &stage->sBypass);
+                v->write("fGain", &stage->fGain);
+                dump_tone_stack(v, &stage->sToneStack);
+                dump_shaper(v, &stage->sShaper);
+                v->write("bMeshSync", &stage->bMeshSync);
+
+                v->write("vDisplayOrdinate", &stage->vDisplayOrdinate);
+
+                v->write("pBypass", &stage->pBypass);
+                v->write("pGain", &stage->pGain);
+                v->write("pMesh", &stage->pMesh);
+
+                v->write("fPV_pGain", &stage->fPV_pGain);
+            }
+            v->end_object();
+        }
+
+        void saturator::dump_channel(dspu::IStateDumper *v, channel_t *channel) const
+        {
+            v->begin_object(channel, sizeof(channel_t));
+            {
+                v->write_object("sBypass", &channel->sBypass);
+
+                dump_tone_stack(v, &channel->sPreStack);
+                v->write("fPreGain", &channel->fPreGain);
+
+                dump_oversampler(v, &channel->sOversampler);
+
+                v->begin_array("vChannels", vChannels, nChannels);
+                for (size_t n=0; n<nStages; ++n)
+                {
+                    dump_stage(v, &channel->vStages[n]);
+                }
+                v->end_array();
+
+                dump_tone_stack(v, &channel->sPostStack);
+                v->write("fPostGain", &channel->fPostGain);
+
+                v->write("pIn", &channel->pIn);
+                v->write("pOut", &channel->pOut);
+
+                v->write("pPreGain", &channel->pPreGain);
+                v->write("pPostGain", &channel->pPostGain);
+                v->write("fPV_pPreGain", &channel->fPV_pPreGain);
+                v->write("fPV_pPostGain", &channel->fPV_pPostGain);
+            }
+            v->end_object();
+        }
+
         void saturator::dump(dspu::IStateDumper *v) const
         {
-            // TODO: Implement
-//            plug::Module::dump(v);
-//
-//            // It is very useful to dump plugin state for debug purposes
-//            v->write("nChannels", nChannels);
-//            v->begin_array("vChannels", vChannels, nChannels);
-//            for (size_t i=0; i<nChannels; ++i)
-//            {
-//                channel_t *c            = &vChannels[i];
-//
-//                v->begin_object(c, sizeof(channel_t));
-//                {
-//                    v->write_object("sBypass", &c->sBypass);
-//                    v->write_object("sPreEQ", &c->sPreEQ);
-//                    v->write_object("sOversampler", &c->sOversampler);
-//                    v->write_object("sShaper", &c->sShaper);
-//                    v->write_object("sPostEQ", &c->sPostEQ);
-//
-//                    // TODO: Dump the various parameters structures
-//
-//                    v->write("pIn", c->pIn);
-//                    v->write("pOut", c->pOut);
-//                }
-//                v->end_object();
-//            }
-//            v->end_array();
-//
-//            v->write("vBuffer", vBuffer);
-//            v->write("vOSBuffer", vOSBuffer);
-//
-//            v->write("pBypass", pBypass);
-//
-//            v->write("pData", pData);
+            plug::Module::dump(v);
+
+            v->write("nSampleRate", nSampleRate);
+            v->write("nStages", nStages);
+            v->write("nChannels", nChannels);
+
+            v->begin_array("vChannels", vChannels, nChannels);
+            for (size_t i=0; i<nChannels; ++i)
+            {
+                dump_channel(v, &vChannels[i]);
+            }
+            v->end_array();
+
+            v->write("vBuffer", vBuffer);
+            v->write("vStageOut", vStageOut);
+
+            v->write("vOSBuffer", vOSBuffer);
+            v->write("vOSStageOut", vOSStageOut);
+
+            v->write("vOSStageShaperOut", vOSStageShaperOut);
+            v->write("vOSStageBuffer", vOSStageBuffer);
+            v->write("vOSStageAccBuffer", vOSStageAccBuffer);
+
+            v->write("vDisplayAbscissa", vDisplayAbscissa);
+
+            v->write("pBypass", pBypass);
+            v->write("pStageSel", pStageSel);
+            v->write("pComment", pComment);
+
+            v->write("pData", pData);
         }
 
     } /* namespace plugins */

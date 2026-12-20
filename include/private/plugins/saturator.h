@@ -204,7 +204,7 @@ namespace lsp
                     float                   fHigh;
                     bool                    bEnabled;
 
-                    dspu::filter_params_t   sOldFP;                   // Old filter parameters
+//                    dspu::filter_params_t   sOldFP;                   // Old filter parameters
                     dspu::filter_params_t   sFP;                      // Filter parameters
 
                     plug::IPort            *pGain;
@@ -296,7 +296,7 @@ namespace lsp
 
             protected:
                 size_t                      nSampleRate;            // Sample rate
-                size_t                      nFilters;               // Number of filters in EQs.
+//                size_t                      nFilters;               // Number of filters in EQs.
                 size_t                      nStages;                // Number of nonlinear stages in each channel
                 size_t                      nChannels;              // Number of channels
                 channel_t                  *vChannels;              // Delay channels
@@ -347,6 +347,15 @@ namespace lsp
                 void                            update_oversampler_settings(oversampler_t *ovs);
                 void                            update_shaper_settings(shaper_t *shaper);
                 void                            update_stage_settings(stage_t *stage);
+
+            protected:
+                void                            dump_filter_params(dspu::IStateDumper *v, dspu::filter_params_t *p) const;
+                void                            dump_stack_band(dspu::IStateDumper *v, stack_band_t *band) const;
+                void                            dump_tone_stack(dspu::IStateDumper *v, tone_stack_t *stack) const;
+                void                            dump_oversampler(dspu::IStateDumper *v, oversampler_t *ovs) const;
+                void                            dump_shaper(dspu::IStateDumper *v, shaper_t *shaper) const;
+                void                            dump_stage(dspu::IStateDumper *v, stage_t *stage) const;
+                void                            dump_channel(dspu::IStateDumper *v, channel_t *channel) const;
 
             public:
                 virtual void                    update_sample_rate(long sr) override;
