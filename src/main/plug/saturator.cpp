@@ -311,7 +311,7 @@ namespace lsp
             vOSBuffer               = advance_ptr_bytes<float>(ptr, szof_osbuf);
             vOSStageOut             = advance_ptr_bytes<float>(ptr, szof_osbuf);
 
-            vOSStageShaperOut           = advance_ptr_bytes<float>(ptr, szof_stage_buf);
+            vOSStageShaperOut       = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageBuffer          = advance_ptr_bytes<float>(ptr, szof_stage_buf);
             vOSStageAccBuffer       = advance_ptr_bytes<float>(ptr, szof_stage_buf);
 
@@ -636,6 +636,38 @@ namespace lsp
             }
         }
 
+        void saturator::stage_split_frequencies_between_bands(stack_band_t *current, stack_band_t *next)
+        {
+            // Coefficient to split the two bands at the frequency equally spaced (logarithmically) between the centers.
+            float coef = sqrtf(next->fCenter / current->fCenter);
+
+            // Same as next->fCenter / coef
+            float split = coef * current->fCenter;
+
+            if (current->fHigh != split)
+            {
+                current->fHigh          = split;
+                current->bRecompute     = true;
+            }
+
+            if (next->fLow != split)
+            {
+                next->fLow              = split;
+                next->bRecompute        = true;
+            }
+        }
+
+        void saturator::stage_split_frequencies(tone_stack_t *stack)
+        {
+            stack->sSubBass.fLow = meta::saturator::SUB_BASS_MIN;
+            stage_split_frequencies_between_bands(&stack->sSubBass, &stack->sBass);
+            stage_split_frequencies_between_bands(&stack->sBass, &stack->sMid);
+            stage_split_frequencies_between_bands(&stack->sMid, &stack->sHigh);
+            stage_split_frequencies_between_bands(&stack->sHigh, &stack->sPresence);
+            stage_split_frequencies_between_bands(&stack->sPresence, &stack->sAir);
+            stack->sAir.fHigh = meta::saturator::AIR_MAX;
+        }
+
         void saturator::init_stack_band_state_stage(stack_band_t *band, float center, bool enable)
         {
             band->fPV_pGain     = meta::saturator::BAND_GAIN_DFL;
@@ -653,6 +685,7 @@ namespace lsp
             init_stack_band_state_stage(&c->sPreStack.sHigh,        meta::saturator::HIGH_DFL,      meta::saturator::ENABLE_HIGH);
             init_stack_band_state_stage(&c->sPreStack.sPresence,    meta::saturator::PRESENCE_DFL,  meta::saturator::ENABLE_PRESENCE);
             init_stack_band_state_stage(&c->sPreStack.sAir,         meta::saturator::AIR_DFL,       meta::saturator::ENABLE_AIR);
+            stage_split_frequencies(&c->sPreStack);
 
             c->fPV_pPostGain = meta::saturator::POST_GAIN_DFL;
             init_stack_band_state_stage(&c->sPostStack.sSubBass,    meta::saturator::SUB_BASS_DFL,  meta::saturator::ENABLE_SUB_BASS);
@@ -661,6 +694,7 @@ namespace lsp
             init_stack_band_state_stage(&c->sPostStack.sHigh,       meta::saturator::HIGH_DFL,      meta::saturator::ENABLE_HIGH);
             init_stack_band_state_stage(&c->sPostStack.sPresence,   meta::saturator::PRESENCE_DFL,  meta::saturator::ENABLE_PRESENCE);
             init_stack_band_state_stage(&c->sPostStack.sAir,        meta::saturator::AIR_DFL,       meta::saturator::ENABLE_AIR);
+            stage_split_frequencies(&c->sPostStack);
 
             c->sOversampler.nPV_pMode   = meta::saturator::SAT_OVS_DFL;
             c->sOversampler.bRecompute  = true;
@@ -676,6 +710,7 @@ namespace lsp
                 init_stack_band_state_stage(&stage->sToneStack.sHigh,       meta::saturator::HIGH_DFL,      meta::saturator::ENABLE_HIGH);
                 init_stack_band_state_stage(&stage->sToneStack.sPresence,   meta::saturator::PRESENCE_DFL,  meta::saturator::ENABLE_PRESENCE);
                 init_stack_band_state_stage(&stage->sToneStack.sAir,        meta::saturator::AIR_DFL,       meta::saturator::ENABLE_AIR);
+                stage_split_frequencies(&stage->sToneStack);
 
 //                c->vStages[s].sShaper.fPV_pPreGain      = meta::saturator::PRE_GAIN_DFL;
 //                c->vStages[s].sShaper.fPV_pPostGain     = meta::saturator::POST_GAIN_DFL;
@@ -886,14 +921,38 @@ namespace lsp
             band->sFP.nSlope    	= 1;
             band->sFP.fQuality  	= QUALITY;
             band->sFP.fGain     	= band->fGain;
-            band->sFP.nType     	= dspu::FLT_NONE; // type; //TODO: bring back after debugging NaN issue
-            band->sFP.fFreq     	= band->fCenter;
-            band->sFP.fFreq2   		= band->fCenter;
+            band->sFP.nType     	= type;
 
-            if (type == LADDERPASS)
+            switch (type)
             {
-            	band->sFP.fFreq 	= band->fLow;
-            	band->sFP.fFreq2   	= band->fCenter;
+                case LOSHELF:
+                {
+                    band->sFP.fFreq     = band->fHigh;
+                    band->sFP.fFreq2    = band->fHigh;
+                }
+                break;
+
+                case HISHELF:
+                {
+                    band->sFP.fFreq     = band->fLow;
+                    band->sFP.fFreq2    = band->fLow;
+                }
+                break;
+
+                case LADDERPASS:
+                {
+                    band->sFP.fFreq     = band->fLow;
+                    band->sFP.fFreq2    = band->fHigh;
+                }
+                break;
+
+                default:
+                case NONE:
+                {
+                    band->sFP.fFreq     = band->fCenter;
+                    band->sFP.fFreq2    = band->fCenter;
+                }
+                break;
             }
 
             eq->set_params(band->nEQIndex, &band->sFP);
@@ -903,6 +962,7 @@ namespace lsp
 
         void saturator::configure_tone_stack(tone_stack_t *stack)
         {
+            stage_split_frequencies(stack);
         	configure_stack_band(&stack->sEQ, &stack->sSubBass,     LOSHELF);
         	configure_stack_band(&stack->sEQ, &stack->sBass,        LADDERPASS);
         	configure_stack_band(&stack->sEQ, &stack->sMid,         LADDERPASS);

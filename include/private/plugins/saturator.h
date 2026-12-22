@@ -329,6 +329,8 @@ namespace lsp
                 static dspu::sh_function_t      get_shaping_function(size_t portValue);
 
             protected:
+                void                            stage_split_frequencies_between_bands(stack_band_t *current, stack_band_t *next);
+                void                            stage_split_frequencies(tone_stack_t *stack);
                 void                            init_stack_band_state_stage(stack_band_t *band, float center, bool enable);
                 void                            init_state_stage(channel_t *c);
                 void                            commit_staged_state_change(channel_t *c);
